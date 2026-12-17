@@ -1,5 +1,17 @@
 # Release notes
 
+## 2.4.11
+
+### Fixes
+
+- The compiler warnings of GCC and MSVC are fixed (a pointer was truncated to
+  32 bits on Win64 in an alignment helper; no change of behaviour).
+
+### Releases
+
+- The Java classes (`java/`, package `com.fastcgi`) are now compiled by the CI,
+  and published as `fcgi-<version>.jar` (Java 8 bytecode) with each release.
+
 ## 2.4.10
 
 ### Changes in behaviour
