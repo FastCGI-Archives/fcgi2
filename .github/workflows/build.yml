@@ -22,6 +22,18 @@ jobs:
       run: make
     - name: libfcgi - make check
       run: make check VERBOSE=1
+    - name: libfcgi - package the binaries and the sources
+      run: |
+        make install DESTDIR="$PWD/stage"
+        tar czf "fcgi-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C stage .
+        make dist
+    - uses: actions/upload-artifact@v4
+      with:
+        name: linux-x86_64
+        path: |
+          fcgi-*-linux-x86_64.tar.gz
+          fcgi-*.tar.gz
+        retention-days: 7
     - name: perl module - distrib and perl Makefile.PL
       working-directory: perl
       run: ./distrib && perl Makefile.PL
@@ -47,3 +59,40 @@ jobs:
         arch: ${{ matrix.arch }}
     - name: build with nmake
       run: nmake -f Makefile.nt
+    - name: package the binaries
+      shell: pwsh
+      run: |
+        $name = "fcgi-${{ github.ref_name }}-windows-${{ matrix.arch }}"
+        $dir = New-Item -ItemType Directory -Path $name
+        New-Item -ItemType Directory -Path "$name/bin", "$name/lib", "$name/include", "$name/examples" | Out-Null
+        Copy-Item libfcgi/Release/libfcgi.dll, cgi-fcgi/Release/cgi-fcgi.exe "$name/bin"
+        Copy-Item libfcgi/Release/libfcgi.lib "$name/lib"
+        Copy-Item include/fastcgi.h, include/fcgi_stdio.h, include/fcgiapp.h, include/fcgimisc.h, include/fcgio.h, include/fcgios.h, include/fcgi_config.h "$name/include"
+        Get-ChildItem examples -Recurse -Filter *.exe | Where-Object { $_.FullName -match 'Release' } | Copy-Item -Destination "$name/examples"
+        Copy-Item LICENSE $name
+        Compress-Archive -Path $name -DestinationPath "$name.zip"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: windows-${{ matrix.arch }}
+        path: fcgi-*-windows-${{ matrix.arch }}.zip
+        retention-days: 7
+
+  # Published when a tag is pushed, once everything has been built and tested.
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        path: dist
+        merge-multiple: true
+    - name: list the files
+      run: ls -l dist
+    - uses: softprops/action-gh-release@v2
+      with:
+        files: dist/*
+        generate_release_notes: true
