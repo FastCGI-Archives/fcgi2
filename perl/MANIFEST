@@ -14,4 +14,9 @@ MANIFEST.SKIP
 README
 t/01-load.t
 t/02-unix_domain_socket.t
+t/03-protocol.t
+t/04-unread-body.t
+t/05-params-limit.t
+t/06-xs-robustness.t
+t/lib/FCGITest.pm
 typemap

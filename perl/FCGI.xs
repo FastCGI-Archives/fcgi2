@@ -222,22 +222,43 @@ FCGI_Request(GV *in, GV *out, GV *err, HV *env, int socket, int flags) {
 
 static void
 FCGI_Release_Request(FCGP_Request *req) {
+    /*
+     * Finish the request first: this undoes the binding of the file
+     * handles, which needs the globs.  Dropping our references before
+     * could free them (they may have no other reference), and
+     * FCGI_Finish() would then use freed memory.
+     */
+    FCGI_Finish(req);
     SvREFCNT_dec(req->gv[0]);
     SvREFCNT_dec(req->gv[1]);
     SvREFCNT_dec(req->gv[2]);
     SvREFCNT_dec(req->hvEnv);
-    FCGI_Finish(req);
     Safefree(req->requestPtr);
     Safefree(req);
 }
 
 static void
 FCGI_Init() {
+    int rc;
 #if defined(USE_ITHREADS)
     dTHX;
     MUTEX_INIT(&accept_mutex);
 #endif
-    FCGX_Init();
+    rc = FCGX_Init();
+    if (rc != 0) {
+        /*
+         * Do not go on without the library: that would silently ignore,
+         * for example, a limit set in the environment.
+         */
+        if (rc == EINVAL)
+            Perl_croak_nocontext("FCGI: the FCGI_MAX_PARAMS_SIZE environment "
+                                 "variable must be a number of bytes");
+        else if (rc > 0)
+            Perl_croak_nocontext("FCGI: initialization failed: %s",
+                                 strerror(rc));
+        else
+            Perl_croak_nocontext("FCGI: initialization failed (code %d)", rc);
+    }
 }
 
 typedef FCGX_Stream* FCGI__Stream;
@@ -422,7 +443,7 @@ READ(stream, bufsv, len, ...)
     SV *bufsv;
     int len;
   PREINIT:
-    int offset = 0;
+    IV offset = 0;
     char *buf;
     STRLEN blen;
   CODE:
@@ -441,14 +462,21 @@ READ(stream, bufsv, len, ...)
     if (items == 4) {
         offset = SvIV(ST(3));
         if (offset < 0) {
-            if (-offset > (int)blen)
+            if (offset < -(IV)blen)
                 croak("Offset outside string");
-            offset += blen;
+            offset += (IV)blen;
         }
     }
-    buf = SvGROW(bufsv, len + offset + 1);
-    if (offset > blen)
-        Zero(buf + blen, offset - blen, char);
+    /*
+     * The length is an int and FCGX_GetStr() takes an int: refuse an
+     * offset that would overflow the size computed below, instead of
+     * asking for a huge or negative amount of memory (which is fatal).
+     */
+    if (offset > (IV)INT_MAX - len - 1)
+        croak("Offset outside string");
+    buf = SvGROW(bufsv, (STRLEN)len + (STRLEN)offset + 1);
+    if ((STRLEN)offset > blen)
+        Zero(buf + blen, (STRLEN)offset - blen, char);
     len = FCGX_GetStr(buf + offset, len, stream);
     SvCUR_set(bufsv, len + offset);
     *SvEND(bufsv) = '\0';
