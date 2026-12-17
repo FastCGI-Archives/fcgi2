@@ -84,7 +84,7 @@ jobs:
         Copy-Item libfcgi/Release/libfcgi.lib "$name/lib"
         Copy-Item include/fastcgi.h, include/fcgi_stdio.h, include/fcgiapp.h, include/fcgimisc.h, include/fcgio.h, include/fcgios.h, include/fcgi_config.h "$name/include"
         Get-ChildItem examples -Recurse -Filter *.exe | Where-Object { $_.FullName -match 'Release' } | Copy-Item -Destination "$name/examples"
-        Copy-Item LICENSE $name
+        Copy-Item LICENSE.md $name
         Compress-Archive -Path $name -DestinationPath "$name.zip"
     - uses: actions/upload-artifact@v4
       with:
