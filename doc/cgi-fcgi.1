@@ -5,6 +5,7 @@ SYNOPSIS
      cgi-fcgi -f cmdPath
      cgi-fcgi -bind  -connect connName
      cgi-fcgi -start -connect connName appPath [nServers]
+     cgi-fcgi -start -supervise -connect connName appPath [nServers]
      cgi-fcgi -connect connName appPath [nServers]
 
 DESCRIPTION
@@ -64,6 +65,19 @@ DESCRIPTION
      it forks nServers copies of a process running the executable file
      appPath.  If nServers is omitted, the effect is as if the value "1"
      had been specified.  The processes share the single listening socket.
+     cgi-fcgi then exits, leaving the application processes running.
+
+     When you invoke cgi-fcgi as
+
+         cgi-fcgi -start -supervise -connect connName appPath [nServers]
+
+     cgi-fcgi behaves as with -start, except that it does not exit
+     after starting the application processes.  Instead it stays in the
+     foreground and waits until all of them have terminated.  It then
+     sends SIGTERM to its process group and exits.  Stopping cgi-fcgi
+     (for example with SIGTERM or SIGINT) likewise stops the application
+     processes it started.  This is intended for running under a process
+     supervisor such as runit or daemontools.
 
      When you invoke cgi-fcgi as
 
