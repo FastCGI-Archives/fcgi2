@@ -4,10 +4,8 @@
 #  $Id: Makefile.am,v 1.8 2003/11/02 21:42:47 robs Exp $
 #
 
-ACLOCAL_AMFLAGS = -I m4
-
 DISTCLEANFILES= compile config.guess config.sub configure configure~ depcomp fcgi_config.h.in fcgi_config.h.in~ \
-		aclocal.m4 m4/libtool.m4 m4/lt*.m4 Makefile.in install-sh missing ltmain.sh \
+		aclocal.m4 Makefile.in install-sh missing ltmain.sh \
 		COPYING INSTALL fcgi-*.tar.gz
 
 SUBDIRS = libfcgi cgi-fcgi include tests
