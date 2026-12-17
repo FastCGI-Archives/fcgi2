@@ -1,0 +1,18 @@
+# Files used on Unix must keep LF line endings, whatever core.autocrlf is:
+# a script with CRLF endings cannot be executed ("required file not found").
+*.sh        text eol=lf
+*.am        text eol=lf
+*.ac        text eol=lf
+*.m4        text eol=lf
+*.in        text eol=lf
+*.c         text eol=lf
+*.h         text eol=lf
+*.cpp       text eol=lf
+*.pm        text eol=lf
+*.pl        text eol=lf
+*.t         text eol=lf
+*.xs        text eol=lf
+*.yml       text eol=lf
+autogen.sh  text eol=lf
+perl/distrib text eol=lf
+.gitattributes text eol=lf
