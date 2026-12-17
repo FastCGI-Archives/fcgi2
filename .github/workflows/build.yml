@@ -13,7 +13,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: setup os 
-      run: apt-get update && apt-get -y install libfcgi-client-perl autoconf automake libtool make gcc make m4 g++
+      run: apt-get update && apt-get -y install libfcgi-client-perl autoconf automake libtool make gcc make m4 g++ default-jdk-headless
     - name: libfcgi - autogen.sh 
       run: ./autogen.sh
     - name: libfcgi-configure
@@ -27,12 +27,19 @@ jobs:
         make install DESTDIR="$PWD/stage"
         tar czf "fcgi-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C stage .
         make dist
+    - name: java - compile (Java 8 bytecode) and package
+      run: |
+        mkdir java-classes
+        javac --release 8 -Xlint:all,-options -Werror -d java-classes java/*.java
+        jar --create --file "fcgi-${GITHUB_REF_NAME}.jar" -C java-classes .
+        jar tf "fcgi-${GITHUB_REF_NAME}.jar"
     - uses: actions/upload-artifact@v4
       with:
         name: linux-x86_64
         path: |
           fcgi-*-linux-x86_64.tar.gz
           fcgi-*.tar.gz
+          fcgi-*.jar
         retention-days: 7
     - name: perl module - distrib and perl Makefile.PL
       working-directory: perl
