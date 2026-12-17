@@ -61,6 +61,13 @@
  * Globals
  */
 static int libInitialized = 0;
+
+/*
+ * Maximum cumulated size, in bytes, of the FastCGI parameters (names and
+ * values) accepted for one request.  0 means no limit.  Set from the
+ * FCGI_MAX_PARAMS_SIZE environment variable by FCGX_Init().
+ */
+static size_t maxParamsSize = 0;
 static int isFastCGI = -1;
 static char *webServerAddressList = NULL;
 static FCGX_Request the_request;
@@ -70,17 +77,22 @@ void FCGX_ShutdownPending(void)
     OS_ShutdownPending();
 }
 
+/*
+ * Returns NULL if the allocation fails.  Callers must check the result and
+ * report the error instead of aborting the whole application.
+ */
 static void *Malloc(size_t size)
 {
-    void *result = malloc(size);
-    ASSERT(size == 0 || result != NULL);
-    return result;
+    return malloc(size);
 }
 
 static char *StringCopy(char *str)
 {
     int strLen = strlen(str);
     char *newString = (char *)Malloc(strLen + 1);
+    if(newString == NULL) {
+        return NULL;
+    }
     memcpy(newString, str, strLen);
     newString[strLen] = '\000';
     return newString;
@@ -1047,7 +1059,14 @@ static ParamsPtr NewParams(int length)
 {
     ParamsPtr result;
     result = (Params *)Malloc(sizeof(Params));
+    if(result == NULL) {
+        return NULL;
+    }
     result->vec = (char **)Malloc(length * sizeof(char *));
+    if(result->vec == NULL) {
+        free(result);
+        return NULL;
+    }
     result->length = length;
     result->cur = result->vec;
     *result->cur = NULL;
@@ -1089,25 +1108,44 @@ static void FreeParams(ParamsPtr *paramsPtrPtr)
  *	Add a name/value pair to a Params structure.
  *
  * Results:
- *      None.
+ *      0 on success.  -1 if nameValue is NULL or if the parameter
+ *      vector could not be grown; the Params structure is then left
+ *      unchanged.  Ownership of nameValue is taken in all cases:
+ *      it is freed on failure.
  *
  * Side effects:
  *      Parameters structure updated.
  *
  *----------------------------------------------------------------------
  */
-static void PutParam(ParamsPtr paramsPtr, char *nameValue)
+static int PutParam(ParamsPtr paramsPtr, char *nameValue)
 {
     int size;
 
-    *paramsPtr->cur++ = nameValue;
-    size = paramsPtr->cur - paramsPtr->vec;
-    if(size >= paramsPtr->length) {
-	paramsPtr->length *= 2;
-	paramsPtr->vec = (FCGX_ParamArray)realloc(paramsPtr->vec, paramsPtr->length * sizeof(char *));
-	paramsPtr->cur = paramsPtr->vec + size;
+    if(nameValue == NULL) {
+        return -1;
     }
+    size = paramsPtr->cur - paramsPtr->vec;
+    /* Room is needed for the new entry and for the terminating NULL. */
+    if(size + 2 > paramsPtr->length) {
+        int newLength = paramsPtr->length * 2;
+        char **newVec;
+        if(newLength < size + 2) {
+            newLength = size + 2;
+        }
+        newVec = (FCGX_ParamArray)realloc(paramsPtr->vec,
+                                          newLength * sizeof(char *));
+        if(newVec == NULL) {
+            free(nameValue);
+            return -1;
+        }
+        paramsPtr->length = newLength;
+        paramsPtr->vec = newVec;
+        paramsPtr->cur = newVec + size;
+    }
+    *paramsPtr->cur++ = nameValue;
     *paramsPtr->cur = NULL;
+    return 0;
 }
 
 /*
@@ -1162,6 +1200,7 @@ static int ReadParams(Params *paramsPtr, FCGX_Stream *stream)
 {
     int nameLen, valueLen;
     size_t totalLen;
+    size_t usedLen = 0;
     unsigned char lenBuff[3];
     char *nameValue;
 
@@ -1204,10 +1243,25 @@ static int ReadParams(Params *paramsPtr, FCGX_Stream *stream)
             return -1;
         }
         /*
+         * Enforce the configured limit before allocating anything, so
+         * that a huge announced length cannot exhaust the memory.
+         */
+        if (maxParamsSize != 0
+                && (totalLen > maxParamsSize
+                    || usedLen > maxParamsSize - totalLen)) {
+            SetError(stream, FCGX_PARAMS_ERROR);
+            return -1;
+        }
+        usedLen += totalLen;
+        /*
          * nameLen and valueLen are now valid; read the name and value
          * from stream and construct a standard environment entry.
          */
         nameValue = (char *)Malloc(totalLen);
+        if(nameValue == NULL) {
+            SetError(stream, ENOMEM);
+            return -1;
+        }
         if(FCGX_GetStr(nameValue, nameLen, stream) != nameLen) {
             SetError(stream, FCGX_PARAMS_ERROR);
             free(nameValue);
@@ -1221,7 +1275,10 @@ static int ReadParams(Params *paramsPtr, FCGX_Stream *stream)
             return -1;
 	}
         *(nameValue + nameLen + valueLen + 1) = '\0';
-        PutParam(paramsPtr, nameValue);
+        if(PutParam(paramsPtr, nameValue) < 0) {
+            SetError(stream, ENOMEM);
+            return -1;
+        }
     }
     return 0;
 }
@@ -1499,6 +1556,9 @@ static int ProcessManagementRecord(int type, FCGX_Stream *stream)
     int len, paddedLen;
     if(type == FCGI_GET_VALUES) {
         paramsPtr = NewParams(3);
+        if(paramsPtr == NULL) {
+            return FCGX_PROTOCOL_ERROR;
+        }
         ReadParams(paramsPtr, stream);
         if((FCGX_GetError(stream) != 0) || (data->contentLen != 0)) {
             FreeParams(&paramsPtr);
@@ -1805,11 +1865,24 @@ static FCGX_Stream *NewStream(
      * for procs that want to swap buffers, too.
      */
     FCGX_Stream *stream = (FCGX_Stream *)Malloc(sizeof(FCGX_Stream));
-    FCGX_Stream_Data *data = (FCGX_Stream_Data *)Malloc(sizeof(FCGX_Stream_Data));
+    FCGX_Stream_Data *data;
+    if(stream == NULL) {
+        return NULL;
+    }
+    data = (FCGX_Stream_Data *)Malloc(sizeof(FCGX_Stream_Data));
+    if(data == NULL) {
+        free(stream);
+        return NULL;
+    }
     data->reqDataPtr = reqDataPtr;
     bufflen = AlignInt8(min(max(bufflen, 32), FCGI_MAX_LENGTH + 1));
     data->bufflen = bufflen;
     data->mBuff = (unsigned char *)Malloc(bufflen);
+    if(data->mBuff == NULL) {
+        free(data);
+        free(stream);
+        return NULL;
+    }
     data->buff = AlignPtr8(data->mBuff);
     if(data->buff != data->mBuff) {
         data->bufflen -= 8;
@@ -1947,14 +2020,22 @@ FCGX_Stream *FCGX_CreateWriter(
         int bufflen,
         int streamType)
 {
+    FCGX_Stream *stream;
     FCGX_Request *reqDataPtr = (FCGX_Request *)Malloc(sizeof(FCGX_Request));
+    if(reqDataPtr == NULL) {
+        return NULL;
+    }
     reqDataPtr->ipcFd = ipcFd;
     reqDataPtr->requestId = requestId;
     /*
      * Suppress writing an FCGI_END_REQUEST record.
      */
     reqDataPtr->nWriters = 2;
-    return NewWriter(reqDataPtr, bufflen, streamType);
+    stream = NewWriter(reqDataPtr, bufflen, streamType);
+    if(stream == NULL) {
+        free(reqDataPtr);
+    }
+    return stream;
 }
 
 /*
@@ -2131,8 +2212,28 @@ int FCGX_Init(void)
         return OS_Errno ? OS_Errno : -9997;
     }
 
+    p = getenv("FCGI_MAX_PARAMS_SIZE");
+    if (p != NULL && *p != '\0') {
+        char *end;
+        unsigned long v;
+        errno = 0;
+        v = strtoul(p, &end, 10);
+        if (errno != 0 || *end != '\0' || *p == '-') {
+            /* Refuse to start rather than silently run without the limit. */
+            return EINVAL;
+        }
+        maxParamsSize = (size_t)v;
+    }
+
     p = getenv("FCGI_WEB_SERVER_ADDRS");
     webServerAddressList = p ? StringCopy(p) : NULL;
+    if (p && webServerAddressList == NULL) {
+        /*
+         * Do not continue without the address list: that would silently
+         * accept connections from any address.
+         */
+        return ENOMEM;
+    }
 
     libInitialized = 1;
     return 0;
@@ -2248,6 +2349,9 @@ int FCGX_Accept_r(FCGX_Request *reqDataPtr)
          */
         reqDataPtr->isBeginProcessed = FALSE;
         reqDataPtr->in = NewReader(reqDataPtr, 8192, 0);
+        if(reqDataPtr->in == NULL) {
+            goto TryAgain;
+        }
         FillBuffProc(reqDataPtr->in);
         if(!reqDataPtr->isBeginProcessed) {
             goto TryAgain;
@@ -2268,7 +2372,11 @@ int FCGX_Accept_r(FCGX_Request *reqDataPtr)
                     goto TryAgain;
             }
             reqDataPtr->paramsPtr = NewParams(30);
-            PutParam(reqDataPtr->paramsPtr, StringCopy(roleStr));
+            if(reqDataPtr->paramsPtr == NULL
+                    || PutParam(reqDataPtr->paramsPtr,
+                                StringCopy(roleStr)) < 0) {
+                goto TryAgain;
+            }
         }
         SetReaderType(reqDataPtr->in, FCGI_PARAMS);
         if(ReadParams(reqDataPtr->paramsPtr, reqDataPtr->in) >= 0) {
@@ -2293,6 +2401,11 @@ TryAgain:
     SetReaderType(reqDataPtr->in, FCGI_STDIN);
     reqDataPtr->out = NewWriter(reqDataPtr, 8192, FCGI_STDOUT);
     reqDataPtr->err = NewWriter(reqDataPtr, 512, FCGI_STDERR);
+    if(reqDataPtr->out == NULL || reqDataPtr->err == NULL) {
+        /* Out of memory: drop this request and report the error. */
+        FCGX_Free(reqDataPtr, 1);
+        return -ENOMEM;
+    }
     reqDataPtr->nWriters = 2;
     reqDataPtr->envp = reqDataPtr->paramsPtr->vec;
     return 0;

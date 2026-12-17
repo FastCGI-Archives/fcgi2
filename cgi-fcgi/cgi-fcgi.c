@@ -851,6 +851,9 @@ int main(int argc, char **argv)
      * Send environment to the FCGI application server
      */
     paramsStream = FCGX_CreateWriter(appServerSock, requestId, 8192, FCGI_PARAMS);
+    if(paramsStream == NULL) {
+        exit(ENOMEM);
+    }
     for( ; *envp != NULL; envp++) {
         equalPtr = strchr(*envp, '=');
         if(equalPtr  == NULL) {

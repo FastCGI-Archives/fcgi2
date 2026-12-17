@@ -56,6 +56,19 @@ DESCRIPTION
      FCGI_Accept closes the connection and accepts another one
      (without returning in between).
 
+     If the environment variable FCGI_MAX_PARAMS_SIZE is set when
+     FCGI_Accept is first called, it limits the memory a request can
+     use for its parameters.  Its value is a decimal number of bytes:
+     the maximum cumulated size of the names and values of the
+     parameters of one request.  A request exceeding it is rejected:
+     FCGI_Accept closes the connection and accepts another one.
+     The limit is checked before any memory is allocated.  If the
+     variable is unset, empty or 0, there is no limit.  If it is not a
+     valid number, initialization fails and FCGI_Accept returns an
+     error.  For example
+
+         FCGI_MAX_PARAMS_SIZE=1048576
+
      After accepting a new request, FCGI_Accept assigns new values
      to the global variables stdin, stdout, stderr, and environ.
      After FCGI_Accept returns, these variables have the same
