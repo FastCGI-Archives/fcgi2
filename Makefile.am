@@ -61,11 +61,16 @@ EXTRA_DIST = LICENSE              \
 	     perl/ChangeLog \
 	     perl/t/02-unix_domain_socket.t \
 	     perl/t/01-load.t \
+	     perl/t/03-protocol.t \
+	     perl/t/04-unread-body.t \
+	     perl/t/05-params-limit.t \
+	     perl/t/06-xs-robustness.t \
+	     perl/t/lib/FCGITest.pm \
 	     perl/FCGI.pm \
 	     perl/Makefile.PL \
 	     perl/MANIFEST \
 	     perl/MANIFEST.SKIP \
-	     perl/configure.in \
+	     perl/configure.ac \
 	     perl/distrib \
 	     perl/configure.readme \
 	     perl/typemap \
