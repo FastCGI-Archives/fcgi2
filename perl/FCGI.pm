@@ -2,7 +2,7 @@ package FCGI;
 use strict;
 
 BEGIN {
-    our $VERSION = '0.82';
+    our $VERSION = '0.83';
 
     require XSLoader;
     XSLoader::load(__PACKAGE__, $VERSION);

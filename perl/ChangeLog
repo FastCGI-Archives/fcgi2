@@ -1,5 +1,26 @@
 Release history for FCGI
 
+Version 0.83 --  2026-12-17
+
+  - Fix a use after free: the request was finished after the file handles it
+  was bound to had been released (FCGI::Request destruction)
+  - read() on the input with an offset: a huge or out of range offset no
+  longer dies with an uncatchable "Out of memory!", it is an ordinary error
+  - A failure of the initialization of the library (for example an invalid
+  FCGI_MAX_PARAMS_SIZE) makes loading the module die with a message
+  instead of going on and failing later
+  - The following come from libfcgi (fcgi2 2.4.9), which the module is built
+  with:
+    - the size of the parameters of a request can be limited with the
+    FCGI_MAX_PARAMS_SIZE environment variable; a request announcing a huge
+    parameter is refused instead of aborting the application on an
+    allocation failure
+    - the body of a request that the application did not read is discarded,
+    so that it is no longer taken for the beginning of the next request on a
+    persistent connection
+  - Add tests that only need modules of the Perl core (protocol, unread
+  body, parameters limit, robustness of the XS code)
+
 Version 0.82 --  2021-07-31
 
   - fix failing skip tests on MSWin32
