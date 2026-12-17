@@ -1484,6 +1484,10 @@ typedef struct FCGX_Stream_Data {
     int paddingLen;           /* reader: bytes of unread padding */
     int isAnythingWritten;    /* writer: data has been written to ipcFd */
     int rawWrite;             /* writer: write data without stream headers */
+    int discarding;           /* reader: the unread input is being thrown
+                               * away; never read past the end of the
+                               * record being skipped, as what follows may
+                               * already be the next request */
     FCGX_Request *reqDataPtr; /* request data not specific to one stream */
 } FCGX_Stream_Data;
 
@@ -1816,8 +1820,21 @@ static void FillBuffProc(FCGX_Stream *stream)
          * If data->buff is empty, do a read.
          */
         if(stream->rdNext == data->buffStop) {
+            int want = data->bufflen;
+            if(data->discarding) {
+                /*
+                 * Read exactly what is left of the current record (or of
+                 * its header), so that nothing of a following request
+                 * is consumed.
+                 */
+                int left = data->contentLen + data->paddingLen;
+                if(left <= 0) {
+                    left = (int)sizeof(header) - headerLen;
+                }
+                want = min(want, left);
+            }
             count = OS_Read(data->reqDataPtr->ipcFd, (char *)data->buff,
-                            data->bufflen);
+                            want);
             if(count <= 0) {
                 SetError(stream, (count == 0 ? FCGX_PROTOCOL_ERROR : OS_Errno));
                 return;
@@ -1980,6 +1997,7 @@ static FCGX_Stream *NewStream(
     data->paddingLen = 0;
     data->isAnythingWritten = FALSE;
     data->rawWrite = FALSE;
+    data->discarding = FALSE;
 
     stream->data = data;
     stream->isReader = isReader;
@@ -2219,6 +2237,24 @@ void FCGX_Finish_r(FCGX_Request *reqDataPtr)
         close |= FCGX_FClose(reqDataPtr->out);
 
 	close |= FCGX_GetError(reqDataPtr->in);
+
+        /*
+         * On a persistent connection, discard the part of the request body
+         * the application did not read.  Otherwise it would be read as the
+         * beginning of the next request, causing a protocol error.
+         */
+        if (!close && !reqDataPtr->in->isClosed) {
+            FCGX_Stream *stream = reqDataPtr->in;
+            FCGX_Stream_Data *data = (FCGX_Stream_Data *)stream->data;
+
+            data->discarding = TRUE;
+            do {
+                stream->rdNext = stream->stop;
+                stream->fillBuffProc(stream);
+            } while (!stream->isClosed && FCGX_GetError(stream) == 0);
+
+            close |= FCGX_GetError(stream);
+        }
     }
 
     FCGX_Free(reqDataPtr, close);
