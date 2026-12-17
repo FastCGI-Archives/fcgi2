@@ -67,6 +67,9 @@ AS_CASE([$host_os],
 )
 AC_SUBST([SYSTEM])
 
+# The tests use UNIX domain sockets and fork().
+AM_CONDITIONAL([HAVE_UNIX_TESTS], [test x"$SYSTEM" = xunix])
+
 AS_CASE([$host_os],
   [*mingw*], [EXTRA_LIBS=-lws2_32],
   [EXTRA_LIBS=]
@@ -92,6 +95,7 @@ AC_CONFIG_FILES([Makefile
                  include/Makefile
                  libfcgi/Makefile
                  examples/Makefile
+                 tests/Makefile
                  fcgi.pc
                  fcgi++.pc])
 

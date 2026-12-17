@@ -10,7 +10,7 @@ DISTCLEANFILES= compile config.guess config.sub configure configure~ depcomp fcg
 		aclocal.m4 m4/libtool.m4 m4/lt*.m4 Makefile.in install-sh missing ltmain.sh \
 		COPYING INSTALL fcgi-*.tar.gz
 
-SUBDIRS = libfcgi cgi-fcgi include
+SUBDIRS = libfcgi cgi-fcgi include tests
 
 if HAVE_EXAMPLES
 SUBDIRS += examples

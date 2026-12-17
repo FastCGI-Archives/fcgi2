@@ -20,6 +20,8 @@ jobs:
       run: ./configure
     - name: libfcgi - make
       run: make
+    - name: libfcgi - make check
+      run: make check VERBOSE=1
     - name: perl module - distrib and perl Makefile.PL
       working-directory: perl
       run: ./distrib && perl Makefile.PL
