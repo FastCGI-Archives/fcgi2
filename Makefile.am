@@ -27,7 +27,7 @@ pkgconfigdir = @pkgconfigdir@
 pkgconfig_DATA = fcgi.pc \
                  fcgi++.pc
 
-EXTRA_DIST = LICENSE              \
+EXTRA_DIST = LICENSE.md              \
              NEWS.md                    \
              Makefile.nt                \
              cgi-fcgi/cgi-fcgi.mak      \
