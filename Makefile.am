@@ -28,6 +28,7 @@ pkgconfig_DATA = fcgi.pc \
                  fcgi++.pc
 
 EXTRA_DIST = LICENSE              \
+             NEWS.md                    \
              Makefile.nt                \
              cgi-fcgi/cgi-fcgi.mak      \
              examples/authorizer.mak    \
