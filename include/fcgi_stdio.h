@@ -112,7 +112,7 @@ DLLAPI int        FCGI_vfprintf(FCGI_FILE *fp, const char *format, va_list ap);
 DLLAPI int        FCGI_vprintf(const char *format, va_list ap);
 
 DLLAPI size_t     FCGI_fread(void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp);
-DLLAPI size_t     FCGI_fwrite(void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp);
+DLLAPI size_t     FCGI_fwrite(const void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp);
 
 DLLAPI int        FCGI_feof(FCGI_FILE *fp);
 DLLAPI int        FCGI_ferror(FCGI_FILE *fp);

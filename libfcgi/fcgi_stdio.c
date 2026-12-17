@@ -665,7 +665,7 @@ size_t FCGI_fread(void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp)
     return (size_t)EOF;
 }
 
-size_t FCGI_fwrite(void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp)
+size_t FCGI_fwrite(const void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp)
 {
     int n;
     if(fp->stdio_stream)
@@ -674,7 +674,7 @@ size_t FCGI_fwrite(void *ptr, size_t size, size_t nmemb, FCGI_FILE *fp)
         if((size * nmemb) == 0) {
             return 0;
         }
-        n = FCGX_PutStr((char *) ptr, size * nmemb, fp->fcgx_stream);
+        n = FCGX_PutStr((const char *) ptr, size * nmemb, fp->fcgx_stream);
         return (n/size);
     }
     return (size_t)EOF;
