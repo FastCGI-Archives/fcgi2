@@ -59,6 +59,14 @@ jobs:
         arch: ${{ matrix.arch }}
     - name: build with nmake
       run: nmake -f Makefile.nt
+    - name: test - interfaces of the listening sockets
+      shell: pwsh
+      run: |
+        cl /nologo /I include /D_CRT_SECURE_NO_WARNINGS tests\test_listen_win32.c /Fo:tests\ /Fe:tests\test_listen_win32.exe libfcgi\Release\libfcgi.lib ws2_32.lib iphlpapi.lib
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Copy-Item libfcgi\Release\libfcgi.dll tests
+        tests\test_listen_win32.exe
+        if ($LASTEXITCODE -ne 0) { exit 1 }
     - name: package the binaries
       shell: pwsh
       run: |

@@ -61,7 +61,13 @@ DESCRIPTION
      cgi-fcgi will create, or is "localhost:NNN" where NNN is the port
      number of the TCP/IP listening socket that cgi-fcgi will create
      on the local machine.  (cgi-fcgi will not create processes
-     on remote machines.)  After cgi-fcgi creates the listening socket,
+     on remote machines.)  With "localhost:NNN" the socket listens on
+     the loopback interface only: only the programs of the local machine
+     can connect to it.  To accept connections from the other machines,
+     use ":NNN" or "*:NNN", which listen on all the interfaces.  (On
+     Windows, any other host name is refused.  Before version 2.4.9,
+     "localhost:NNN" also listened on all the interfaces on Windows.)
+     After cgi-fcgi creates the listening socket,
      it forks nServers copies of a process running the executable file
      appPath.  If nServers is omitted, the effect is as if the value "1"
      had been specified.  The processes share the single listening socket.

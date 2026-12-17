@@ -12,4 +12,4 @@ test_requests_SOURCES = test_requests.c
 test_printf_LDADD = $(LDADD) -lm
 endif
 
-EXTRA_DIST = test_printf.c test_requests.c
+EXTRA_DIST = test_printf.c test_requests.c test_listen_win32.c
