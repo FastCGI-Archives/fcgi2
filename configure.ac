@@ -6,14 +6,13 @@ dnl     to configure the system for the local environment.
 
 AC_INIT([fcgi], [2.4.9])
 AM_INIT_AUTOMAKE([1.11 foreign])
-AM_CONFIG_HEADER(fcgi_config.h)
+AC_CONFIG_HEADERS([fcgi_config.h])
 
 LT_INIT([win32-dll])
 
 AC_PROG_CC
 AC_PROG_CPP
 AC_PROG_INSTALL
-AC_PROG_LIBTOOL
 
 AC_PROG_CXX
 
@@ -21,21 +20,21 @@ AC_LANG([C++])
 
 dnl autoconf defaults CXX to 'g++', so its unclear whether it exists/works
 AC_MSG_CHECKING([whether $CXX works])
-AC_TRY_COMPILE([#include <iostream>], 
-               [std::cout << "ok";], 
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <iostream>]],
+                                   [[std::cout << "ok";]])],
                [AC_MSG_RESULT(yes)
                 LIBFCGIXX=libfcgi++.la
                 ECHO_CPP=echo-cpp${EXEEXT}
                 AC_MSG_CHECKING([whether cin has a streambuf assignment operator])
-                AC_TRY_COMPILE([#include <iostream>], 
-                               [cin = static_cast<streambuf *>(0);], 
+                AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <iostream>]],
+                                                   [[cin = static_cast<streambuf *>(0);]])],
                                [AC_MSG_RESULT(yes)
                                 AC_DEFINE([HAVE_IOSTREAM_WITHASSIGN_STREAMBUF],  [1], 
                                           [Define if cin/cout/cerr has a streambuf assignment operator])],
                                [AC_MSG_RESULT(no)]) 
                 AC_MSG_CHECKING([whether char_type is defined in the context of streambuf])
-                AC_TRY_COMPILE([#include <iostream>],
-                               [class fcgi_streambuf : public std::streambuf { char_type ct; }],
+                AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <iostream>]],
+                                                   [[class fcgi_streambuf : public std::streambuf { char_type ct; }]])],
                                [AC_MSG_RESULT(yes)
                                 AC_DEFINE([HAVE_STREAMBUF_CHAR_TYPE], [1], 
                                           [Define if char_type is defined in the context of streambuf])],
