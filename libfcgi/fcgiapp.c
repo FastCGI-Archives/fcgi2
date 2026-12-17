@@ -17,6 +17,7 @@
 #include <math.h>
 #include <memory.h>     /* for memchr() */
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -432,6 +433,12 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
     unsigned long uLongArg;
     unsigned long long uLongLongArg;
     unsigned short uShortArg;
+    signed char charArg;            /* hh */
+    unsigned char uCharArg;
+    size_t sizeArg;                 /* z */
+    ptrdiff_t ptrdiffArg;           /* t */
+    intmax_t intmaxArg;             /* j */
+    uintmax_t uIntmaxArg;
     char *charPtrArg = NULL;
     void *voidPtrArg;
     int *intPtrArg;
@@ -577,7 +584,11 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                     precision = -1;
                 }
                 /*
-                 * Scan size modifier and conversion operation
+                 * Scan size modifier and conversion operation.
+                 * sizeModifier is ' ' (none), 'h' (short), 'H' (hh, char),
+                 * 'l' (long), 'L' (ll, long long; or long double for
+                 * floating point), 'z' (size_t), 'j' (intmax_t) or
+                 * 't' (ptrdiff_t).
                  */
                 switch(*p) {
 	            case 'l':
@@ -588,9 +599,20 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                         }
                         /* fall through */
                     case 'L':
-                    case 'h':
+                    case 'z':
+                    case 'j':
+                    case 't':
                         sizeModifier = *p;
                         CopyAndAdvance(&fmtBuffPtr, &p, 1);
+                        break;
+                    case 'h':
+                        if(*(p + 1) == 'h') {
+                            sizeModifier = 'H';
+                            CopyAndAdvance(&fmtBuffPtr, &p, 2);
+                        } else {
+                            sizeModifier = 'h';
+                            CopyAndAdvance(&fmtBuffPtr, &p, 1);
+                        }
                         break;
 	            default:
                         sizeModifier = ' ';
@@ -628,8 +650,10 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
 			}
                         break;
 	            case 'f':
+	            case 'F':
                         switch(sizeModifier) {
                             case ' ':
+                            case 'l':   /* C99: "l" has no effect on f */
                                 doubleArg = va_arg(arg, double);
 				                frexp(doubleArg, &exp);
                                 break;
@@ -651,6 +675,19 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
 	            case 'G':
                         if(precision == -1) precision = 6;
                         buffReqd = precision + 8;
+                        break;
+	            case 'a':
+	            case 'A':
+                        /*
+                         * Hexadecimal floating point: [-]0x1.<digits>p+<exp>.
+                         * Without a precision the digits are exact: at most
+                         * 13 for a double, 28 for the widest long double.
+                         */
+                        if(precision == -1) {
+                            buffReqd = 40;
+                        } else {
+                            buffReqd = precision + 12;
+                        }
                         break;
 	            case 'n':
 	            case '%':
@@ -715,6 +752,27 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                             sprintf(buffPtr, fmtBuff, shortArg);
                             buffCount = strlen(buffPtr);
                             break;
+                        case 'H':
+                            charArg = (signed char) va_arg(arg, int);
+                            sprintf(buffPtr, fmtBuff, charArg);
+                            buffCount = strlen(buffPtr);
+                            break;
+                        case 'z':
+                            /* signed counterpart of size_t: same width */
+                            ptrdiffArg = va_arg(arg, ptrdiff_t);
+                            sprintf(buffPtr, fmtBuff, ptrdiffArg);
+                            buffCount = strlen(buffPtr);
+                            break;
+                        case 't':
+                            ptrdiffArg = va_arg(arg, ptrdiff_t);
+                            sprintf(buffPtr, fmtBuff, ptrdiffArg);
+                            buffCount = strlen(buffPtr);
+                            break;
+                        case 'j':
+                            intmaxArg = va_arg(arg, intmax_t);
+                            sprintf(buffPtr, fmtBuff, intmaxArg);
+                            buffCount = strlen(buffPtr);
+                            break;
 	                default:
                             goto ErrorReturn;
 	            }
@@ -744,6 +802,23 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                             sprintf(buffPtr, fmtBuff, uShortArg);
                             buffCount = strlen(buffPtr);
                             break;
+                        case 'H':
+                            uCharArg = (unsigned char) va_arg(arg, int);
+                            sprintf(buffPtr, fmtBuff, uCharArg);
+                            buffCount = strlen(buffPtr);
+                            break;
+                        case 'z':
+                        case 't':
+                            /* t: unsigned counterpart of ptrdiff_t, same width */
+                            sizeArg = va_arg(arg, size_t);
+                            sprintf(buffPtr, fmtBuff, sizeArg);
+                            buffCount = strlen(buffPtr);
+                            break;
+                        case 'j':
+                            uIntmaxArg = va_arg(arg, uintmax_t);
+                            sprintf(buffPtr, fmtBuff, uIntmaxArg);
+                            buffCount = strlen(buffPtr);
+                            break;
                         default:
                             goto ErrorReturn;
                     }
@@ -770,6 +845,7 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                         case ' ':
 		            if(fastPath) {
 			        buffPtr = va_arg(arg, char *);
+                                if(buffPtr == NULL) buffPtr = "(null)";
                                 buffCount = strlen(buffPtr);
                                 buffLen = buffCount + 1;
 			    } else {
@@ -815,12 +891,14 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                     buffCount = 0;
                     break;
                 case 'f':
+                case 'F':
 		    if(fastPath) {
 		        performedOp = FALSE;
                         break;
 		    }
                     switch(sizeModifier) {
                         case ' ':
+                        case 'l':
 			    sprintf(buffPtr, fmtBuff, doubleArg);
                             buffCount = strlen(buffPtr);
                             break;
@@ -836,8 +914,11 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                 case 'E':
                 case 'g':
                 case 'G':
+                case 'a':
+                case 'A':
                     switch(sizeModifier) {
                         case ' ':
+                        case 'l':   /* C99: "l" has no effect on e, g, a */
                             doubleArg = va_arg(arg, double);
 			    sprintf(buffPtr, fmtBuff, doubleArg);
                             buffCount = strlen(buffPtr);

@@ -1,0 +1,122 @@
+NAME
+     FCGI_printf, FCGI_fprintf, FCGI_vprintf, FCGI_vfprintf,
+     FCGX_FPrintF, FCGX_VFPrintF - formatted output
+
+SYNOPSIS
+     #include "fcgi_stdio.h"
+
+     int
+     FCGI_printf(const char *format, ...);
+
+     int
+     FCGI_fprintf(FCGI_FILE *fp, const char *format, ...);
+
+     int
+     FCGI_vprintf(const char *format, va_list ap);
+
+     int
+     FCGI_vfprintf(FCGI_FILE *fp, const char *format, va_list ap);
+
+     #include "fcgiapp.h"
+
+     int
+     FCGX_FPrintF(FCGX_Stream *stream, const char *format, ...);
+
+     int
+     FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg);
+
+DESCRIPTION
+     These functions write formatted output, like printf(3),
+     fprintf(3), vprintf(3) and vfprintf(3).
+
+     fcgi_stdio.h redefines printf, fprintf, vprintf and vfprintf as
+     FCGI_printf, FCGI_fprintf, FCGI_vprintf and FCGI_vfprintf.
+     FCGX_FPrintF and FCGX_VFPrintF are the equivalent functions of
+     the lower level fcgiapp.h interface, writing to an FCGX_Stream.
+
+     When the application runs as a FastCGI application, the output
+     is written to the FastCGI stream and formatted by libfcgi itself.
+     When it runs as a CGI program (see FCGI_Accept(3)), the FCGI_*
+     functions call the C library, which then supports every
+     conversion it knows about.  The rest of this page describes
+     what libfcgi supports.
+
+     A conversion specification has the form
+
+         %[flags][width][.precision][length]conversion
+
+     flags      Any of  -  0  +  (space)  #.
+
+     width      A decimal number of up to 6 digits, or *.
+
+     precision  A period followed by a decimal number of up to 6
+                digits, or by *.
+
+     length     One of the following:
+
+                    hh      char, for d i u o x X
+                    h       short, for d i u o x X and n
+                    l       long, for d i u o x X and n.
+                            No effect on f F e E g G a A.
+                    ll      long long, for d i u o x X
+                    j       intmax_t or uintmax_t, for d i u o x X
+                    z       size_t, or the signed type of the same
+                            size, for d i u o x X
+                    t       ptrdiff_t, or the unsigned type of the
+                            same size, for d i u o x X
+                    L       long double, for f F e E g G a A
+
+     conversion
+          d i        int argument, written as a signed decimal number.
+          u o x X    unsigned int argument, written as an unsigned
+                     decimal, octal or hexadecimal number.
+          c          int argument, written as an unsigned char.
+                     No length modifier is allowed (%lc is not
+                     supported).
+          s          Pointer to a string.  A null pointer is written
+                     as "(null)".  No length modifier is allowed (%ls
+                     is not supported).
+          p          Pointer, written as by the C library.
+          f F        double argument (or long double with L), written
+                     in decimal notation.  F writes infinity and NaN
+                     in upper case.
+          e E g G    double argument (or long double with L), written
+                     in exponent notation or the shortest of both.
+          a A        double argument (or long double with L), written
+                     in hexadecimal exponent notation.  A uses upper
+                     case letters.
+          n          The number of bytes written so far is stored in
+                     the int (or, with h or l, short or long) pointed
+                     to by the argument.  Only the simple forms %n,
+                     %hn and %ln are supported, without flags, width
+                     or precision.  Its use is discouraged.
+          %          A percent sign.  The complete specification
+                     must be %%.
+
+     Numbers are formatted by the C library, so the exact output of
+     the conversions f F e E g G a A (for example the number of
+     hexadecimal digits written by %a without a precision, or the
+     text written for infinity and NaN) depends on it.
+
+RETURN VALUES
+     The number of bytes written, or EOF (-1) if an error occurred.
+
+     An unsupported specification is an error.  This includes an unknown
+     conversion, a length modifier that does not apply to the
+     conversion (for example %zs or %lc), a width or precision of
+     more than 6 digits, and a %n with a width or a length modifier
+     other than h or l.  The text that comes before it
+     has already been written when the function returns EOF, but
+     the rest of the format is not processed.  Use the C library
+     sprintf(3) to format such values first.
+
+     EOF is also returned if the stream is closed or in error, for
+     example after a client has disconnected early.
+
+SEE ALSO
+     FCGI_Accept(3), printf(3)
+
+HISTORY
+     Copyright (c) 1996 Open Market, Inc.
+     See the file "LICENSE" for information on usage and redistribution
+     of this file, and for a DISCLAIMER OF ALL WARRANTIES.
