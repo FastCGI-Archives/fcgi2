@@ -222,7 +222,7 @@ static void AppServerReadHandler(ClientData dc, int bytesRead)
     char *ptr;
 
     /* Touch unused parameters to avoid warnings */
-    dc = NULL;
+    (void) dc;
 
     assert(fcgiReadPending == TRUE);
     fcgiReadPending = FALSE;
@@ -249,7 +249,7 @@ static void AppServerReadHandler(ClientData dc, int bytesRead)
         /*
          * fromAS is not empty.  What to do with the contents?
          */
-        if(headerLen < sizeof(header)) {
+        if(headerLen < (int) sizeof(header)) {
             /*
              * First priority is to complete the header.
              */
@@ -257,7 +257,7 @@ static void AppServerReadHandler(ClientData dc, int bytesRead)
             assert(count > 0);
             memcpy(&header + headerLen, ptr, count);
             headerLen += count;
-            if(headerLen < sizeof(header)) {
+            if(headerLen < (int) sizeof(header)) {
                 break;
             }
             if(header.version != FCGI_VERSION_1) {
@@ -380,7 +380,7 @@ static void WriteStdinEof(void)
 static void WebServerReadHandler(ClientData dc, int bytesRead)
 {
     /* Touch unused parameters to avoid warnings */
-    dc = NULL;
+    (void) dc;
 
     assert(fromWS.next == fromWS.stop);
     assert(fromWS.next == &fromWS.buff[0]);
@@ -419,7 +419,7 @@ static void AppServerWriteHandler(ClientData dc, int bytesWritten)
     int length = fromWS.stop - fromWS.next;
 
     /* Touch unused parameters to avoid warnings */
-    dc = NULL;
+    (void) dc;
 
     assert(length > 0);
     assert(fcgiWritePending == TRUE);
@@ -762,7 +762,9 @@ int main(int argc, char **argv)
     FCGI_BeginRequestRecord beginRecord;
     int	doBind, doStart, nServers, doDaemon;
     char appPath[MAXPATHLEN], bindPath[MAXPATHLEN];
+#ifndef _WIN32
     int pid;
+#endif
 
     if(ParseArgs(argc, argv, &doBind, &doStart,
 		   (char *) &bindPath, (char *) &appPath, &nServers, &doDaemon)) {

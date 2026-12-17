@@ -5,6 +5,7 @@
 #include "fcgi_config.h"
 
 #include <pthread.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 #ifdef HAVE_UNISTD_H
@@ -20,7 +21,7 @@ static int counts[THREAD_COUNT];
 
 static void *doit(void *a)
 {
-    int rc, i, thread_id = (int)a;
+    int rc, i, thread_id = (int)(intptr_t)a;
     pid_t pid = getpid();
     FCGX_Request request;
     char *server_name;
@@ -73,7 +74,7 @@ int main(void)
     FCGX_Init();
 
     for (i = 1; i < THREAD_COUNT; i++)
-        pthread_create(&id[i], NULL, doit, (void*)i);
+        pthread_create(&id[i], NULL, doit, (void*)(intptr_t)i);
 
     doit(0);
 

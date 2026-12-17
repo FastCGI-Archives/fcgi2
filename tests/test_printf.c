@@ -177,7 +177,7 @@ static void test_floats(void)
 static void test_strings(void)
 {
     char big[20001];
-    const char *none = NULL;
+    const char *volatile none = NULL;   /* volatile: the compiler must not see the NULL */
 
     memset(big, 'a', sizeof(big) - 1);
     big[sizeof(big) - 1] = '\0';

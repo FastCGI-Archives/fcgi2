@@ -1299,7 +1299,7 @@ static int ReadParams(Params *paramsPtr, FCGX_Stream *stream)
 	    }
             nameLen = ((nameLen & 0x7f) << 24) + (lenBuff[0] << 16)
                     + (lenBuff[1] << 8) + lenBuff[2];
-	    if (nameLen >= INT_MAX || nameLen >= SIZE_MAX) {
+	    if (nameLen >= INT_MAX) {
                 SetError(stream, FCGX_PARAMS_ERROR);
                 return -1;
 	    }
@@ -1315,7 +1315,7 @@ static int ReadParams(Params *paramsPtr, FCGX_Stream *stream)
 	    }
             valueLen = ((valueLen & 0x7f) << 24) + (lenBuff[0] << 16)
                     + (lenBuff[1] << 8) + lenBuff[2];
-	    if (valueLen >= INT_MAX || valueLen >= SIZE_MAX) {
+	    if (valueLen >= INT_MAX) {
                 SetError(stream, FCGX_PARAMS_ERROR);
                 return -1;
 	    }
@@ -1461,8 +1461,8 @@ static int AlignInt8(unsigned n) {
  *----------------------------------------------------------------------
  */
 static unsigned char *AlignPtr8(unsigned char *p) {
-    unsigned long u = (unsigned long) p;
-    u = ((u + 7) & (ULONG_MAX - 7)) - u;
+    size_t u = (size_t) p;
+    u = ((u + 7) & (SIZE_MAX - 7)) - u;
     return p + u;
 }
 
