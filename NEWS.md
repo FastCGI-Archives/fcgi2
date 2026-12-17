@@ -1,6 +1,6 @@
 # Release notes
 
-## 2.4.9
+## 2.4.10
 
 ### Changes in behaviour
 
@@ -20,6 +20,22 @@ Please read these before upgrading.
   file: write `./@name` for it. On other systems, such a path is refused with
   an error message. There are no file permissions on an abstract socket: any
   process of the machine can connect to it.
+
+### Fixes
+
+- The build no longer needs an `m4` directory, and no longer prints warnings
+  about obsolete macros (#78).
+
+### Releases
+
+- The notes of each release are taken from this file.
+
+## 2.4.9
+
+### Changes in behaviour
+
+Please read these before upgrading.
+
 - **The size of the parameters can be limited (#58).** The new
   `FCGI_MAX_PARAMS_SIZE` environment variable limits the total size of the
   parameters of a request, in bytes (0 or unset: no limit). A request over the
@@ -43,8 +59,7 @@ Please read these before upgrading.
   `j`, `t`), `%F`, `%a`, `%A` and `%lf`, and print `(null)` for a null `%s`
   (#64). A width not smaller than the output no longer overflows the buffer.
 - `FCGI_fwrite` takes a `const void *`, like `fwrite` (#27).
-- The build no longer needs an `m4` directory, and no longer prints warnings
-  about obsolete macros (#78). `make dist` works again.
+- `make dist` works again.
 
 ### Perl module (FCGI 0.83)
 
