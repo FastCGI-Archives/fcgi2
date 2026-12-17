@@ -222,7 +222,7 @@ static int Win32NewDescriptor(FILE_TYPE type, int fd, int desiredFd)
 static void StdinThread(void * startup) 
 {
     int doIo = TRUE;
-    unsigned long fd;
+    ULONG_PTR fd;       /* GetQueuedCompletionStatus() stores a ULONG_PTR */
     unsigned long bytesRead;
     POVERLAPPED_REQUEST pOv;
 
@@ -1467,7 +1467,7 @@ int OS_CloseRead(int fd)
  */
 int OS_DoIo(struct timeval *tmo)
 {
-    unsigned long fd;
+    ULONG_PTR fd;       /* GetQueuedCompletionStatus() stores a ULONG_PTR */
     unsigned long bytes;
     POVERLAPPED_REQUEST pOv;
     struct timeb tb;
@@ -1546,7 +1546,7 @@ static int CALLBACK isAddrOKCallback(LPWSABUF  lpCallerId,
                                      LPWSABUF  dc3,
                                      LPWSABUF  dc4,
                                      GROUP     *dc5,
-                                     DWORD     data)
+                                     DWORD_PTR data)
 {
     struct sockaddr_in *sockaddr = (struct sockaddr_in *) lpCallerId->buf;
 
@@ -1674,11 +1674,11 @@ static int acceptSocket(const char *webServerAddrs)
 
         closesocket(hSock);
 #else
-        hSock = WSAAccept((unsigned int) hListen,                    
-                          &sockaddr,  
-                          &sockaddrLen,               
-                          isAddrOKCallback,  
-                          (DWORD) webServerAddrs);
+        hSock = WSAAccept((SOCKET) hListen,
+                          &sockaddr,
+                          &sockaddrLen,
+                          isAddrOKCallback,
+                          (DWORD_PTR) webServerAddrs);
 
         if (hSock != INVALID_SOCKET)
         {
