@@ -238,16 +238,44 @@ void OS_LibShutdown()
  *      support one or the other.
  *
  * Results:
- *      0 for normal return, -1 for failure (bindPath too long).
+ *      0 for normal return, -1 for failure (bindPath too long),
+ *      -2 for failure (abstract address, not supported here).
+ *
+ *      A bindPath that starts with '@' is an abstract socket address
+ *      (Linux): the socket has no file in the file system, its name is
+ *      the rest of bindPath.  The '@' stands for the null byte that
+ *      starts the name in the kernel.
  *
  *----------------------------------------------------------------------
  */
+
+static int OS_IsAbstractPath(const char *bindPath)
+{
+    return bindPath[0] == '@';
+}
+
+static void OS_ExitOnBadSockAddr(int status)
+{
+    if (status == -2) {
+        fprintf(stderr, "Abstract socket addresses (\"@name\") "
+                        "are only supported on Linux.\n");
+    } else {
+        fprintf(stderr, "Listening socket's path name is too long.\n");
+    }
+    exit(1000);
+}
 
 static int OS_BuildSockAddrUn(const char *bindPath,
                               struct sockaddr_un *servAddrPtr,
                               int *servAddrLen)
 {
     int bindPathLen = strlen(bindPath);
+
+#ifndef __linux__
+    if (OS_IsAbstractPath(bindPath)) {
+        return -2;
+    }
+#endif
 
 #ifdef HAVE_SOCKADDR_UN_SUN_LEN /* 4.3BSD Reno and later: BSDI, DEC */
     if(bindPathLen >= (int)sizeof(servAddrPtr->sun_path)) {
@@ -261,6 +289,11 @@ static int OS_BuildSockAddrUn(const char *bindPath,
     memset((char *) servAddrPtr, 0, sizeof(*servAddrPtr));
     servAddrPtr->sun_family = AF_UNIX;
     memcpy(servAddrPtr->sun_path, bindPath, bindPathLen);
+#ifdef __linux__
+    if (OS_IsAbstractPath(bindPath)) {
+        servAddrPtr->sun_path[0] = '\0';
+    }
+#endif
 #ifdef HAVE_SOCKADDR_UN_SUN_LEN /* 4.3BSD Reno and later: BSDI, DEC */
     *servAddrLen = sizeof(servAddrPtr->sun_len)
             + sizeof(servAddrPtr->sun_family)
@@ -309,8 +342,9 @@ int OS_CreateLocalIpcFd(const char *bindPath, int backlog)
     	exit(1);
     }
     memcpy(host, bindPath, len + 1);
-    
-    tp = strchr(host, ':');
+
+    /* "@name" is an abstract socket address, not a host: no port in it. */
+    tp = OS_IsAbstractPath(bindPath) ? NULL : strchr(host, ':');
     if (tp) {
 		*tp = 0;
 		port = atoi(++tp);
@@ -372,10 +406,15 @@ int OS_CreateLocalIpcFd(const char *bindPath, int backlog)
 		len = sizeof(sa.inetVariant);
     } 
     else {
-	unlink(bindPath);
-		if (OS_BuildSockAddrUn(bindPath, &sa.unixVariant, &len)) {
-	    fprintf(stderr, "Listening socket's path name is too long.\n");
-	    exit(1000);
+	/* An abstract address is not a file. */
+	if (!OS_IsAbstractPath(bindPath)) {
+	    unlink(bindPath);
+	}
+	{
+	    int status = OS_BuildSockAddrUn(bindPath, &sa.unixVariant, &len);
+	    if (status != 0) {
+		OS_ExitOnBadSockAddr(status);
+	    }
 	}
     }
     
@@ -425,8 +464,9 @@ int OS_FcgiConnect(char *bindPath)
     	exit(1);
     }
     memcpy(host, bindPath, len + 1);
-    
-    tp = strchr(host, ':');
+
+    /* "@name" is an abstract socket address, not a host: no port in it. */
+    tp = OS_IsAbstractPath(bindPath) ? NULL : strchr(host, ':');
     if (tp) {
     	*tp = 0;
     	port = atoi(++tp);
@@ -448,9 +488,11 @@ int OS_FcgiConnect(char *bindPath)
 	resultSock = socket(AF_INET, SOCK_STREAM, 0);
     } 
     else {
-		if (OS_BuildSockAddrUn(bindPath, &sa.unixVariant, &len)) {
-	    fprintf(stderr, "Listening socket's path name is too long.\n");
-	    exit(1000);
+	{
+	    int status = OS_BuildSockAddrUn(bindPath, &sa.unixVariant, &len);
+	    if (status != 0) {
+		OS_ExitOnBadSockAddr(status);
+	    }
 	}
 	resultSock = socket(AF_UNIX, SOCK_STREAM, 0);
     }

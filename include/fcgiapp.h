@@ -152,6 +152,12 @@ DLLAPI int FCGX_Init(void);
  *	path is the Unix domain socket (named pipe for WinNT), or a colon
  *	followed by a port number.  e.g. "/tmp/fastcgi/mysocket", ":5000"
  *
+ *	On Linux, a path that starts with '@' is an abstract socket address:
+ *	the socket has no file, and it disappears when it is closed.  e.g.
+ *	"@mysocket".  Any process of the machine can connect to it, as there
+ *	are no file permissions on it.  To name a file that starts with '@',
+ *	write "./@name".
+ *
  *	backlog is the listen queue depth used in the listen() call.
  *
  *  Returns the socket's file descriptor or -1 on error.

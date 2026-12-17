@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <poll.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,12 +112,19 @@ static int connect_to(const char *path)
     struct sockaddr_un sa;
     int i;
 
+    socklen_t len = sizeof(sa);
+
     memset(&sa, 0, sizeof(sa));
     sa.sun_family = AF_UNIX;
     snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", path);
+    if (path[0] == '@') {
+        /* An abstract address: the name starts with a null byte. */
+        sa.sun_path[0] = '\0';
+        len = (socklen_t) (offsetof(struct sockaddr_un, sun_path) + strlen(path));
+    }
     for (i = 0; i < 50; i++) {
         int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-        if (fd >= 0 && connect(fd, (struct sockaddr *) &sa, sizeof(sa)) == 0) {
+        if (fd >= 0 && connect(fd, (struct sockaddr *) &sa, len) == 0) {
             return fd;
         }
         if (fd >= 0) {
@@ -249,6 +257,8 @@ typedef struct {
  *   max_params   value of FCGI_MAX_PARAMS_SIZE, or NULL
  *   limit_memory limits the address space of the application (bytes), or 0
  */
+static int use_abstract_address;
+
 static void start_server(Server *s, const char *max_params, rlim_t limit_memory)
 {
     static int number;
@@ -258,11 +268,15 @@ static void start_server(Server *s, const char *max_params, rlim_t limit_memory)
     ssize_t n;
 
     memset(s, 0, sizeof(*s));
-    if (mkdtemp(dir) == NULL || pipe(fds) != 0) {
+    if (pipe(fds) != 0 || (!use_abstract_address && mkdtemp(dir) == NULL)) {
         perror("setup");
         exit(99);
     }
-    snprintf(s->path, sizeof(s->path), "%s/s%d.sock", dir, number++);
+    if (use_abstract_address) {
+        snprintf(s->path, sizeof(s->path), "@fcgitest-%d-%d", (int) getpid(), number++);
+    } else {
+        snprintf(s->path, sizeof(s->path), "%s/s%d.sock", dir, number++);
+    }
 
     s->pid = fork();
     if (s->pid < 0) {
@@ -328,7 +342,7 @@ static void stop_server(Server *s)
         waitpid(s->pid, NULL, 0);
         s->pid = 0;
     }
-    if (s->path[0] != '\0') {
+    if (s->path[0] != '\0' && s->path[0] != '@') {
         char *slash = strrchr(s->path, '/');
         unlink(s->path);
         if (slash != NULL) {
@@ -498,6 +512,35 @@ static void test_no_memory(void)
     stop_server(&s);
 }
 
+/*
+ * An address that starts with @ is an abstract socket address (Linux): the
+ * socket has no file.  It works as the others, and it is not created in the
+ * file system.
+ */
+static void test_abstract_address(void)
+{
+#ifdef __linux__
+    Server s;
+    char name[sizeof(s.path)];
+
+    use_abstract_address = 1;
+    start_server(&s, NULL, 0);
+    use_abstract_address = 0;
+    CHECK(s.pid != 0, "the application listens on an abstract address: %s", s.error);
+    if (s.pid == 0) {
+        return;
+    }
+    snprintf(name, sizeof(name), "%s", s.path);
+    CHECK(ask(&s, 0) == 1, "a request is answered through the abstract address");
+    CHECK(ask(&s, 100) == 2, "and another one");
+    CHECK(access(name, F_OK) != 0 && access(name + 1, F_OK) != 0,
+          "no file is created (%s)", name);
+    stop_server(&s);
+#else
+    printf("# abstract addresses: Linux only, skipped\n");
+#endif
+}
+
 int main(void)
 {
     signal(SIGPIPE, SIG_IGN);
@@ -506,6 +549,7 @@ int main(void)
     test_params_limit();
     test_invalid_limit();
     test_no_memory();
+    test_abstract_address();
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

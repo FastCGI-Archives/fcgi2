@@ -58,7 +58,10 @@ DESCRIPTION
      then cgi-fcgi performs the function of starting one or more
      FastCGI application processes.  The connName argument specifies
      either the path name of the Unix domain listening socket that
-     cgi-fcgi will create, or is "localhost:NNN" where NNN is the port
+     cgi-fcgi will create (on Linux, a name that starts with "@" is an
+     abstract socket address: the socket has no file, and any process of
+     the machine can connect to it, as there are no file permissions on
+     it), or is "localhost:NNN" where NNN is the port
      number of the TCP/IP listening socket that cgi-fcgi will create
      on the local machine.  (cgi-fcgi will not create processes
      on remote machines.)  With "localhost:NNN" the socket listens on
