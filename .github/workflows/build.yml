@@ -11,7 +11,7 @@ jobs:
     container: ubuntu:24.04
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
     - name: setup os 
       run: apt-get update && apt-get -y install libfcgi-client-perl autoconf automake libtool make gcc make m4 g++ default-jdk-headless
     - name: libfcgi - autogen.sh 
@@ -33,7 +33,7 @@ jobs:
         javac --release 8 -Xlint:all,-options -Werror -d java-classes java/*.java
         jar --create --file "fcgi-${GITHUB_REF_NAME}.jar" -C java-classes .
         jar tf "fcgi-${GITHUB_REF_NAME}.jar"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v6
       with:
         name: linux-x86_64
         path: |
@@ -60,10 +60,22 @@ jobs:
           - amd64
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: ilammy/msvc-dev-cmd@v1
-      with:
-        arch: ${{ matrix.arch }}
+    - uses: actions/checkout@v5
+    - name: set up the MSVC environment (${{ matrix.arch }})
+      shell: pwsh
+      run: |
+        # What vcvarsall.bat sets is kept for the next steps.
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * -property installationPath
+        if (-not $vs) { throw "Visual Studio not found" }
+        $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvarsall.bat"
+        $lines = cmd /c "`"$vcvars`" ${{ matrix.arch }} >nul && set"
+        if ($LASTEXITCODE -ne 0) { throw "vcvarsall.bat failed" }
+        foreach ($line in $lines) {
+          if ($line -match '^([^=]+)=(.*)$') {
+            "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+        }
     - name: build with nmake
       run: nmake -f Makefile.nt
     - name: test - interfaces of the listening sockets
@@ -86,7 +98,7 @@ jobs:
         Get-ChildItem examples -Recurse -Filter *.exe | Where-Object { $_.FullName -match 'Release' } | Copy-Item -Destination "$name/examples"
         Copy-Item LICENSE.md $name
         Compress-Archive -Path $name -DestinationPath "$name.zip"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v6
       with:
         name: windows-${{ matrix.arch }}
         path: fcgi-*-windows-${{ matrix.arch }}.zip
@@ -101,8 +113,8 @@ jobs:
       contents: write
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/download-artifact@v4
+    - uses: actions/checkout@v5
+    - uses: actions/download-artifact@v7
       with:
         path: dist
         merge-multiple: true
@@ -115,7 +127,7 @@ jobs:
         awk -v tag="## ${GITHUB_REF_NAME}" '/^## /{p = ($0 == tag)} p' NEWS.md | sed '1d' > release-notes.md
         if [ ! -s release-notes.md ]; then echo "No section ${GITHUB_REF_NAME} in NEWS.md" >&2; fi
         cat release-notes.md
-    - uses: softprops/action-gh-release@v2
+    - uses: softprops/action-gh-release@v3
       with:
         files: dist/*
         body_path: release-notes.md
