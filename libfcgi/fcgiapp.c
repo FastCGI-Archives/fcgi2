@@ -695,7 +695,9 @@ int FCGX_VFPrintF(FCGX_Stream *stream, const char *format, va_list arg)
                         goto ErrorReturn;
                         break;
                 }
-                buffReqd = max(buffReqd + 10, minWidth);
+                /* The width is a minimum number of characters, to which
+                 * the terminating null of sprintf() must be added. */
+                buffReqd = max(buffReqd, abs(minWidth)) + 10;
                 /*
                  * Allocate the buffer
                  */
