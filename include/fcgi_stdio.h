@@ -23,14 +23,6 @@
 extern "C" {
 #endif
 
-#ifndef DLLAPI
-#if defined (_WIN32) && defined (_MSC_VER)
-#define DLLAPI __declspec(dllimport)
-#else
-#define DLLAPI
-#endif
-#endif
-
 /*
  * Wrapper type for FILE
  */

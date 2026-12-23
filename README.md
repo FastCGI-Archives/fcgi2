@@ -42,6 +42,8 @@ You need to install gcc, gnu make, m4, aclocal, autoconf, automake and libtool p
 
     (or use the MSVC++ project files in the Win32 directory)
 
+When using the static library with MSVC, define `LIBFCGI_STATIC` in your
+application. DLL consumers do not need to define a macro.
 
 CHANGES
 -------
