@@ -23,11 +23,17 @@
 #endif
 
 #ifndef DLLAPI
-#if defined (_WIN32) && defined (_MSC_VER)
-#define DLLAPI __declspec(dllimport)
-#else
-#define DLLAPI
-#endif
+# if defined (_WIN32) && defined (_MSC_VER)
+#  if defined(DLL_EXPORT) && defined(LIBFCGI_BUILD)
+#   define DLLAPI __declspec(dllexport)
+#  elif defined(LIBFCGI_BUILD) || defined(LIBFCGI_STATIC)
+#   define DLLAPI
+#  else
+#   define DLLAPI __declspec(dllimport)
+#  endif
+# else
+#  define DLLAPI
+# endif
 #endif
 
 #if defined (c_plusplus) || defined (__cplusplus)

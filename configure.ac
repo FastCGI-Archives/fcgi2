@@ -10,6 +10,9 @@ AC_CONFIG_HEADERS([fcgi_config.h])
 
 LT_INIT([win32-dll])
 
+AS_IF([test "x$enable_shared" = xno],
+      [CPPFLAGS="$CPPFLAGS -DLIBFCGI_STATIC"])
+
 AC_PROG_CC
 AC_PROG_CPP
 AC_PROG_INSTALL
